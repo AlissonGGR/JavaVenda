@@ -1,46 +1,41 @@
 # DevJava Store
 
-Projeto de site de vendas simples em Java para portfolio.
+Protótipo de comércio eletrônico com servidor HTTP nativo do Java, sem frameworks externos.
 
-## O que este projeto mostra
+## Funcionalidades
 
-- Backend em Java puro com `HttpServer` (sem framework)
-- Rotas HTTP (`/`, `/api/products`, `/checkout`)
-- Frontend com HTML, CSS e JavaScript
-- Simulacao de carrinho e finalizacao de pedido
-- Organizacao para publicar no GitHub e usar em entrevistas
+- Catálogo de produtos com interface web.
+- API HTTP para consulta de produtos.
+- Carrinho e finalização simulada de pedidos.
 
-## Como rodar
+## Tecnologias
 
-1. Compile:
+Java 17+, HTML, CSS e JavaScript. O servidor utiliza o módulo nativo jdk.httpserver.
 
-```bash
-javac -d bin src/App.java
-```
+## Execução
 
-2. Execute:
+Com o JDK instalado, execute na raiz do repositório:
 
-```bash
+~~~bash
+javac -encoding UTF-8 -d bin src/App.java
 java -cp bin App
-```
+~~~
 
-3. Abra no navegador:
+Acesse http://localhost:8080.
 
-`http://localhost:8080`
+## Rotas
+
+| Caminho | Finalidade |
+| --- | --- |
+| / | Interface da loja |
+| /api/products | Catálogo de produtos |
+| /checkout | Finalização simulada |
+| /style.css | Estilos |
+| /script.js | Interações da interface |
 
 ## Estrutura
 
-- `src/App.java`: servidor HTTP, rotas e conteudo da pagina
-- `bin/`: arquivos compilados
+- src/App.java: servidor, manipuladores HTTP e interface.
+- bin/: arquivos compilados.
 
-## Ideias para melhorar (proximos commits)
-
-- Persistir pedidos em banco (H2 ou PostgreSQL)
-- Migrar para Spring Boot
-- Criar autenticacao de usuario
-- Adicionar testes unitarios
-- Fazer deploy em Render/Railway
-
-## Licenca
-
-Uso livre para estudo e portfolio.
+O sistema é uma demonstração local, sem processamento real de pagamentos. Persistência, autenticação e testes automatizados são possibilidades de evolução.
