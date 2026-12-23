@@ -31,7 +31,9 @@ public record Auth(Users users, Limiter limiter, boolean demo) {
             && !password.isBlank()
             && password.indexOf(0) < 0);
     if (address != null) limiter.reserve("ip:" + address, 30);
+    else limiter.reserve("global", 120);
     if (signup) {
+      limiter.reserve("signup:" + email, 5);
       require(name.matches("[\\p{L}0-9 ._'-]{2,60}") && !name.isBlank());
       try {
         return users.create(name, email, hash(password));

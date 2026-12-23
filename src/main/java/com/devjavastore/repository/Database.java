@@ -9,6 +9,8 @@ public final class Database {
 
   public Database(String url) throws SQLException, IOException {
     this.url = url;
+    if (url.startsWith("jdbc:postgresql:")
+        && "false".equalsIgnoreCase(System.getenv("DB_INIT"))) return;
     try (var stream = Database.class.getResourceAsStream("/db/V1.sql");
         var c = open()) {
       c.setAutoCommit(false);

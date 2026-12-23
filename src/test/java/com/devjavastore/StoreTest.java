@@ -133,6 +133,9 @@ class StoreTest {
     assertEquals("[]", get("/api/orders?usuario=1", 200));
     post("logout", "", 200);
     post("login", login + "x", 401);
+    server.stop(0);
+    cookie = "";
+    start(url);
     post("login", login, 200);
     assertEquals(history, get("/api/orders", 200));
   }
