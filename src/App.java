@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class App {
-    private static final int PORT = 8080;
+    private static final int PORT = Integer.parseInt(System.getenv().getOrDefault("PORT", "8080"));
     private static final AtomicInteger ORDER_SEQUENCE = new AtomicInteger(1000);
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
@@ -33,7 +33,14 @@ public class App {
     );
 
     public static void main(String[] args) throws IOException {
-        HttpServer server = HttpServer.create(new InetSocketAddress(PORT), 0);
+        HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", PORT), 0);
+        server.createContext("/health", exchange -> {
+            if (!"GET".equals(exchange.getRequestMethod())) {
+                sendMethodNotAllowed(exchange);
+                return;
+            }
+            sendResponse(exchange, 200, "text/plain; charset=UTF-8", "OK".getBytes(StandardCharsets.UTF_8));
+        });
         server.createContext("/", new HomeHandler());
         server.createContext("/style.css", new CssHandler());
         server.createContext("/script.js", new JsHandler());
@@ -79,7 +86,7 @@ public class App {
                         <section id="produtos" class="catalogo">
                           <div class="section-title">
                             <h2>Produtos</h2>
-                            <p>Adicione itens no carrinho e finalize uma compra simulada.</p>
+                            <p>Adicione itens no carrinho e finalize uma compra simulada. Use somente dados ficticios. Nenhum pagamento real sera realizado.</p>
                           </div>
                           <div id="product-grid" class="grid"></div>
                         </section>
@@ -89,11 +96,11 @@ public class App {
                           <form action="/checkout" method="post" id="checkout-form">
                             <label>
                               Nome completo
-                              <input type="text" name="customerName" placeholder="Seu nome" required>
+                              <input type="text" name="customerName" placeholder="Cliente Teste" maxlength="120" required>
                             </label>
                             <label>
                               Email
-                              <input type="email" name="customerEmail" placeholder="voce@email.com" required>
+                              <input type="email" name="customerEmail" placeholder="teste@example.com" maxlength="254" required>
                             </label>
                             <label>
                               Itens selecionados
@@ -108,7 +115,7 @@ public class App {
 
                       <footer>
                         <div class="container footer-content">
-                          <p>Feito com Java + HttpServer | Pronto para GitHub</p>
+                          <p>Feito com Java + HttpServer | Demonstracao sem pagamentos</p>
                           <p id="cart-total">Total: R$ 0,00</p>
                         </div>
                       </footer>
@@ -183,6 +190,7 @@ public class App {
                       background: #ffffff;
                     }
 
+                    .confirmation { padding: 40px 0; }
                     .catalogo { padding: 36px 0 16px; }
                     .section-title h2 { margin-bottom: 8px; }
                     .section-title p { margin-top: 0; color: #4b5a58; }
@@ -410,13 +418,36 @@ public class App {
                 return;
             }
 
-            String formData = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-            Map<String, String> fields = parseForm(formData);
+            String type = exchange.getRequestHeaders().getFirst("Content-Type");
+            if (type == null || !type.split(";", 2)[0].trim().equalsIgnoreCase("application/x-www-form-urlencoded")) {
+                sendResponse(exchange, 415, "text/plain; charset=UTF-8", "Formato invalido".getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            byte[] body = exchange.getRequestBody().readNBytes(8193);
+            if (body.length > 8192) {
+                sendResponse(exchange, 413, "text/plain; charset=UTF-8", "Pedido muito grande".getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            Map<String, String> fields;
+            try {
+                fields = parseForm(new String(body, StandardCharsets.UTF_8));
+            } catch (IllegalArgumentException e) {
+                sendResponse(exchange, 400, "text/plain; charset=UTF-8", "Formulario invalido".getBytes(StandardCharsets.UTF_8));
+                return;
+            }
 
-            String customerName = fields.getOrDefault("customerName", "Cliente");
-            String customerEmail = fields.getOrDefault("customerEmail", "sem email");
-            String cartItems = fields.getOrDefault("cart", "Sem itens");
+            String customerName = fields.getOrDefault("customerName", "").trim();
+            String customerEmail = fields.getOrDefault("customerEmail", "").trim();
+            String cartItems = fields.getOrDefault("cart", "").trim();
 
+            if (customerName.isBlank() || customerName.length() > 120 ||
+                    customerEmail.length() > 254 || !customerEmail.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+") ||
+                    cartItems.isBlank() || cartItems.length() > 2000 ||
+                    Arrays.stream(cartItems.split(", ", -1)).anyMatch(name ->
+                            PRODUCTS.stream().noneMatch(product -> product.name().equals(name)))) {
+                sendResponse(exchange, 400, "text/plain; charset=UTF-8", "Dados do pedido invalidos".getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             int orderId = ORDER_SEQUENCE.incrementAndGet();
             String now = LocalDateTime.now().format(DATE_FORMAT);
 
@@ -430,7 +461,7 @@ public class App {
                       <link rel="stylesheet" href="/style.css" />
                     </head>
                     <body>
-                      <main class="container" style="padding: 40px 0;">
+                      <main class="container confirmation">
                         <section class="checkout-card">
                           <h1>Pedido confirmado</h1>
                           <p>Obrigado, %s.</p>
@@ -462,6 +493,11 @@ public class App {
     private static void sendResponse(HttpExchange exchange, int statusCode, String contentType, byte[] data) throws IOException {
         Headers headers = exchange.getResponseHeaders();
         headers.set("Content-Type", contentType);
+        headers.set("X-Content-Type-Options", "nosniff");
+        headers.set("X-Frame-Options", "DENY");
+        headers.set("Referrer-Policy", "no-referrer");
+        headers.set("Cache-Control", "no-store");
+        headers.set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
         exchange.sendResponseHeaders(statusCode, data.length);
         try (OutputStream os = exchange.getResponseBody()) {
             os.write(data);
