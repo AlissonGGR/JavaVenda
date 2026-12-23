@@ -12,7 +12,7 @@ jobs:
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
-          - 5432:5432
+          - 127.0.0.1:5432:5432
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v4
@@ -23,7 +23,7 @@ jobs:
           cache: maven
       - name: Compilação estrita e testes
         env:
-          TEST_DATABASE: jdbc:postgresql://localhost:5432/postgres
+          TEST_DATABASE: jdbc:postgresql://127.0.0.1:5432/postgres
           DB_USER: postgres
         run: mvn -B verify
       - name: Imagem e rotas
@@ -33,7 +33,7 @@ jobs:
           docker run -d --name store -p 127.0.0.1:18080:8080 store
           trap 'docker logs store' EXIT
           base=http://localhost:18080
-          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS "$base/health" | grep -Fx OK
+          curl --retry 15 --retry-all-errors --retry-delay 1 -fsS "$base/health" | grep -Fx OK
           curl -fsS "$base/" | grep -F 'DevJava Store'
           curl -fsS "$base/style.css" >/dev/null
           curl -fsS "$base/script.js" >/dev/null
