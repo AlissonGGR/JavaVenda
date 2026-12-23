@@ -1,6 +1,5 @@
-.git
-.github
-.vscode
-bin
-*.class
-README.md
+*
+!pom.xml
+!src/
+src/*
+!src/main/
