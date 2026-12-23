@@ -1,7 +1,17 @@
 "use strict";
+const root = document.documentElement;
+const themeKey = "devjava.theme";
+let main, nav;
+let theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+try {
+  const saved = localStorage.getItem(themeKey);
+  if (saved === "dark" || saved === "light") theme = saved;
+} catch {
+  // O navegador pode bloquear o armazenamento local.
+}
+root.dataset.theme = theme;
+
 const $ = (s) => document.querySelector(s),
-  main = $("main"),
-  nav = $("nav"),
   path = location.pathname,
   params = new URLSearchParams(location.search);
 const money = (n) =>
@@ -45,6 +55,8 @@ function picture(id) {
   return img;
 }
 const icons = {
+  moon: "M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z",
+  sun: "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5",
   cart: "M2 3h3l3 13h11l3-10H6M10 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0M20 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0",
   menu: "M3 5h18M3 12h18M3 19h18",
   arrow: "M4 12h16m-7-7 7 7-7 7",
@@ -90,6 +102,27 @@ async function api(route, data) {
   if (!response.ok) throw Error(json.error || "Tente novamente.");
   return json;
 }
+function themeButton() {
+  const toggle = el("button", "icon theme");
+  toggle.type = "button";
+  function render() {
+    const dark = root.dataset.theme === "dark";
+    toggle.replaceChildren(icon(dark ? "sun" : "moon"));
+    toggle.title = dark ? "Ativar tema claro" : "Ativar tema escuro";
+    toggle.setAttribute("aria-label", toggle.title);
+  }
+  toggle.onclick = () => {
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    render();
+    try {
+      localStorage.setItem(themeKey, root.dataset.theme);
+    } catch {
+      // A troca ainda funciona nesta página.
+    }
+  };
+  render();
+  return toggle;
+}
 function header() {
   user = state.user[0];
   let brand = link("/", el("b", "", "</>"), "brand");
@@ -116,6 +149,7 @@ function header() {
         path.startsWith("/produto") ? "active" : "",
       ),
     ),
+    themeButton(),
     basket,
     user
       ? actions(
@@ -483,6 +517,10 @@ async function load() {
 window.onpageshow = (e) => {
   if (e.persisted) location.reload();
 };
-load().catch((e) =>
-  main.replaceChildren(p(e.message), link("/", "Voltar ao início")),
-);
+document.addEventListener("DOMContentLoaded", () => {
+  main = $("main");
+  nav = $("nav");
+  load().catch((e) =>
+    main.replaceChildren(p(e.message), link("/", "Voltar ao início")),
+  );
+});
