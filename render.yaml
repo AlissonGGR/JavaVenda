@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: devjava-store
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeployTrigger: commit
