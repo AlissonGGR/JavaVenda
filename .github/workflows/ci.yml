@@ -1,0 +1,33 @@
+name: Java CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and test HTTP endpoints
+        run: |
+          set -eu
+          javac -encoding UTF-8 -d /tmp/devjava-bin src/App.java
+          PORT=18080 java -cp /tmp/devjava-bin App > /tmp/devjava.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          base=http://127.0.0.1:18080
+          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS "$base/health" | grep -Fx OK
+          curl -fsS "$base/" | grep -F 'DevJava Store'
+          curl -fsS "$base/style.css" >/dev/null
+          curl -fsS "$base/script.js" >/dev/null
+          curl -fsS "$base/api/products" | python -c 'import json,sys; assert len(json.load(sys.stdin)) == 4'
+          curl -fsS --data-urlencode 'customerName=Cliente Teste' --data-urlencode 'customerEmail=teste@example.com' --data-urlencode 'cart=Curso Java do Zero' "$base/checkout" | grep -F 'Pedido confirmado'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -d 'customerName=x&customerEmail=invalid&cart=unknown' "$base/checkout")" = 400
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$base/checkout")" = 405
+          curl -fsS -D /tmp/headers -o /dev/null "$base/"
+          grep -i '^Content-Security-Policy:' /tmp/headers
